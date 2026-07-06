@@ -6,7 +6,7 @@ Fork from [@modargo's](https://github.com/modargo/RunHistoryPlus), with the foll
 
 *Note: Prices are captured on shop exit, after any taken price modifiers, like Membership Card, are applied*
 
-# Steam workshop description
+## Steam workshop description
 
 *Description copied from [Steam Workshop::Run History Plus](https://steamcommunity.com/sharedfiles/filedetails/?id=2802958032), 2026-07-05*
 
