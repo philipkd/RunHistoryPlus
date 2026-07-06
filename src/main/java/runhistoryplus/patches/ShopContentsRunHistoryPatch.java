@@ -83,9 +83,19 @@ public class ShopContentsRunHistoryPatch {
                 log.relics = (List<String>)ltm.get("relics");
                 log.cards = (List<String>)ltm.get("cards");
                 log.potions = (List<String>)ltm.get("potions");
+                log.relic_prices = toIntegerList((List<Double>)ltm.get("relic_prices"));
+                log.card_prices = toIntegerList((List<Double>)ltm.get("card_prices"));
+                log.potion_prices = toIntegerList((List<Double>)ltm.get("potion_prices"));
                 l.add(log);
             }
             field.set(data, l);
+        }
+
+        private static List<Integer> toIntegerList(List<Double> doubles) {
+            if (doubles == null) {
+                return null;
+            }
+            return doubles.stream().map(d -> d == null ? null : d.intValue()).collect(Collectors.toList());
         }
 
         public static class Locator extends SpireInsertLocator {
@@ -115,7 +125,12 @@ public class ShopContentsRunHistoryPatch {
                         .filter(sc -> ((ShopContentsLog)sc).floor == floor)
                         .collect(Collectors.toList());
                 if (!shopContentsThisFloor.isEmpty()) {
-                    ShopContentsField.shopContents.set(element, shopContentsThisFloor.get(0));
+                    ShopContentsLog log = shopContentsThisFloor.get(0);
+                    List<Integer> goldPerFloor = newData.gold_per_floor;
+                    if (goldPerFloor != null && floor >= 2 && floor - 2 < goldPerFloor.size()) {
+                        log.gold_on_entry = goldPerFloor.get(floor - 2);
+                    }
+                    ShopContentsField.shopContents.set(element, log);
                 }
             }
         }
@@ -146,6 +161,11 @@ public class ShopContentsRunHistoryPatch {
                     shopContentsLog.cards.addAll(shopScreen.coloredCards.stream().map(AbstractCard::getMetricID).collect(Collectors.toList()));
                     shopContentsLog.cards.addAll(shopScreen.colorlessCards.stream().map(AbstractCard::getMetricID).collect(Collectors.toList()));
                     shopContentsLog.potions = potions.stream().map(p -> p.potion.ID).collect(Collectors.toList());
+                    shopContentsLog.relic_prices = relics.stream().map(r -> r.price).collect(Collectors.toList());
+                    shopContentsLog.card_prices = new ArrayList<>();
+                    shopContentsLog.card_prices.addAll(shopScreen.coloredCards.stream().map(c -> c.price).collect(Collectors.toList()));
+                    shopContentsLog.card_prices.addAll(shopScreen.colorlessCards.stream().map(c -> c.price).collect(Collectors.toList()));
+                    shopContentsLog.potion_prices = potions.stream().map(p -> p.price).collect(Collectors.toList());
                     ShopContentsLog.shopContentsLog.add(shopContentsLog);
                 }
             }

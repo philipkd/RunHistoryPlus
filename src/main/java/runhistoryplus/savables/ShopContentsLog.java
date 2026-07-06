@@ -13,6 +13,10 @@ public class ShopContentsLog implements CustomSavable<List<ShopContentsLog>> {
     public List<String> relics = new ArrayList<>();
     public List<String> cards = new ArrayList<>();
     public List<String> potions = new ArrayList<>();
+    public List<Integer> relic_prices;
+    public List<Integer> card_prices;
+    public List<Integer> potion_prices;
+    public transient Integer gold_on_entry;
 
     @Override
     public List<ShopContentsLog> onSave() {

@@ -8,6 +8,8 @@ import com.megacrit.cardcrawl.screens.runHistory.RunPathElement;
 import runhistoryplus.patches.ShopContentsRunHistoryPatch;
 import runhistoryplus.savables.ShopContentsLog;
 
+import java.util.List;
+
 public class ShopContentsTooltip {
     private static final String[] TOOLTIP_TEXT = CardCrawlGame.languagePack.getUIString("RunHistoryPathNodes").TEXT;
     private static final String TEXT_SKIP_HEADER = TOOLTIP_TEXT[19];
@@ -22,15 +24,31 @@ public class ShopContentsTooltip {
                 sb.append(" NL ");
             }
             sb.append(TEXT_SKIP_HEADER);
-            for (String relicID : shopContents.relics) {
-                sb.append(" NL ").append(" TAB ").append(TEXT_OBTAIN_TYPE_RELIC).append(RelicLibrary.getRelic(relicID).name);
+            for (int i = 0; i < shopContents.relics.size(); i++) {
+                String name = RelicLibrary.getRelic(shopContents.relics.get(i)).name;
+                appendItem(sb, TEXT_OBTAIN_TYPE_RELIC, name, shopContents.relic_prices, i, shopContents.gold_on_entry);
             }
-            for (String cardMetricID : shopContents.cards) {
-                sb.append(" NL ").append(" TAB ").append(TEXT_OBTAIN_TYPE_CARD).append(CardLibrary.getCardNameFromMetricID(cardMetricID));
+            for (int i = 0; i < shopContents.cards.size(); i++) {
+                String name = CardLibrary.getCardNameFromMetricID(shopContents.cards.get(i));
+                appendItem(sb, TEXT_OBTAIN_TYPE_CARD, name, shopContents.card_prices, i, shopContents.gold_on_entry);
             }
-            for (String potionID : shopContents.potions) {
-                sb.append(" NL ").append(" TAB ").append(TEXT_OBTAIN_TYPE_POTION).append(PotionHelper.getPotion(potionID).name);
+            for (int i = 0; i < shopContents.potions.size(); i++) {
+                String name = PotionHelper.getPotion(shopContents.potions.get(i)).name;
+                appendItem(sb, TEXT_OBTAIN_TYPE_POTION, name, shopContents.potion_prices, i, shopContents.gold_on_entry);
             }
+        }
+    }
+
+    private static void appendItem(StringBuilder sb, String typePrefix, String name, List<Integer> prices, int i, Integer goldOnEntry) {
+        Integer price = prices != null && i < prices.size() ? prices.get(i) : null;
+        sb.append(" NL ").append(" TAB ").append(typePrefix).append(name);
+        if (price != null) {
+            boolean unaffordable = goldOnEntry != null && price > goldOnEntry;
+            sb.append(" - ");
+            if (!unaffordable) {
+                sb.append("#y");
+            }
+            sb.append(price);
         }
     }
 }
