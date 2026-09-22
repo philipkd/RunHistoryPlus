@@ -6,6 +6,7 @@ import com.evacipated.cardcrawl.modthespire.patcher.PatchingException;
 import com.google.gson.Gson;
 import com.google.gson.internal.LinkedTreeMap;
 import com.megacrit.cardcrawl.cards.AbstractCard;
+import com.megacrit.cardcrawl.characters.AbstractPlayer;
 import com.megacrit.cardcrawl.core.CardCrawlGame;
 import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
 import com.megacrit.cardcrawl.metrics.Metrics;
@@ -86,6 +87,10 @@ public class ShopContentsRunHistoryPatch {
                 log.relic_prices = toIntegerList((List<Double>)ltm.get("relic_prices"));
                 log.card_prices = toIntegerList((List<Double>)ltm.get("card_prices"));
                 log.potion_prices = toIntegerList((List<Double>)ltm.get("potion_prices"));
+                if (ltm.get("purchased_items") != null) {
+                    log.purchased_items = (List<String>)ltm.get("purchased_items");
+                    log.purchased_prices = toIntegerList((List<Double>)ltm.get("purchased_prices"));
+                }
                 l.add(log);
             }
             field.set(data, l);
@@ -144,6 +149,39 @@ public class ShopContentsRunHistoryPatch {
         }
     }
 
+    // Capture the transaction price before Membership Card changes the shop prices.
+    // Inserting at loseGold also excludes failed purchases (including full potion slots).
+    public static class PurchaseLocator extends SpireInsertLocator {
+        public int[] Locate(CtBehavior method) throws CannotCompileException, PatchingException {
+            return LineFinder.findInOrder(method,
+                    new Matcher.MethodCallMatcher(AbstractPlayer.class, "loseGold"));
+        }
+    }
+
+    @SpirePatch(clz = ShopScreen.class, method = "purchaseCard")
+    public static class CardPurchaseLogging {
+        @SpireInsertPatch(locator = PurchaseLocator.class)
+        public static void record(ShopScreen __instance, AbstractCard card) {
+            ShopContentsLog.recordPurchase(AbstractDungeon.floorNum, card.getMetricID(), card.price);
+        }
+    }
+
+    @SpirePatch(clz = StoreRelic.class, method = "purchaseRelic")
+    public static class RelicPurchaseLogging {
+        @SpireInsertPatch(locator = PurchaseLocator.class)
+        public static void record(StoreRelic __instance) {
+            ShopContentsLog.recordPurchase(AbstractDungeon.floorNum, __instance.relic.relicId, __instance.price);
+        }
+    }
+
+    @SpirePatch(clz = StorePotion.class, method = "purchasePotion")
+    public static class PotionPurchaseLogging {
+        @SpireInsertPatch(locator = PurchaseLocator.class)
+        public static void record(StorePotion __instance) {
+            ShopContentsLog.recordPurchase(AbstractDungeon.floorNum, __instance.potion.ID, __instance.price);
+        }
+    }
+
     @SpirePatch(clz = AbstractDungeon.class, method = "nextRoomTransition", paramtypez = { SaveFile.class })
     public static class ShopContentsAddLogging {
         @SpirePrefixPatch
@@ -154,7 +192,7 @@ public class ShopContentsRunHistoryPatch {
                     ShopScreen shopScreen = AbstractDungeon.shopScreen;
                     List<StoreRelic> relics = ReflectionHacks.getPrivate(shopScreen, ShopScreen.class, "relics");
                     List<StorePotion> potions = ReflectionHacks.getPrivate(shopScreen, ShopScreen.class, "potions");
-                    ShopContentsLog shopContentsLog = new ShopContentsLog();
+                    ShopContentsLog shopContentsLog = ShopContentsLog.forFloor(AbstractDungeon.floorNum);
                     shopContentsLog.floor = AbstractDungeon.floorNum;
                     shopContentsLog.cards = new ArrayList<>();
                     shopContentsLog.relics = relics.stream().map(r -> r.relic.relicId).collect(Collectors.toList());
@@ -166,7 +204,7 @@ public class ShopContentsRunHistoryPatch {
                     shopContentsLog.card_prices.addAll(shopScreen.coloredCards.stream().map(c -> c.price).collect(Collectors.toList()));
                     shopContentsLog.card_prices.addAll(shopScreen.colorlessCards.stream().map(c -> c.price).collect(Collectors.toList()));
                     shopContentsLog.potion_prices = potions.stream().map(p -> p.price).collect(Collectors.toList());
-                    ShopContentsLog.shopContentsLog.add(shopContentsLog);
+
                 }
             }
         }
